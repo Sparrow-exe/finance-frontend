@@ -7,6 +7,8 @@ export type Account = {
   institution: string | null;
   type: "checking" | "savings" | "credit" | "loan" | "cash" | "investment";
   isActive: boolean;
+  startingBalance: number;
+  currentBalance: number;
   openedAt: string | null;
   notes: string | null;
   currency: string;

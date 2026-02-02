@@ -1,5 +1,6 @@
 // finance-frontend/src/pages/AuthPage.tsx
 import { useState } from "react";
+import toast from "react-hot-toast";
 import { useAuth } from "../context/AuthContext";
 
 type Mode = "login" | "register";
@@ -11,10 +12,45 @@ export function AuthPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
+  const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
+
+  function validateForm(): boolean {
+    const errors: Record<string, string> = {};
+
+    // Email validation
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!email.trim()) {
+      errors.email = "Email is required";
+    } else if (!emailRegex.test(email)) {
+      errors.email = "Please enter a valid email address";
+    }
+
+    // Password validation
+    if (!password) {
+      errors.password = "Password is required";
+    } else if (mode === "register" && password.length < 10) {
+      errors.password = "Password must be at least 10 characters";
+    }
+
+    // Name validation (only for register)
+    if (mode === "register" && !name.trim()) {
+      errors.name = "Name is required";
+    }
+
+    setValidationErrors(errors);
+    return Object.keys(errors).length === 0;
+  }
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     clearMessages();
+    setValidationErrors({});
+
+    // Client-side validation
+    if (!validateForm()) {
+      toast.error("Please fix the validation errors");
+      return;
+    }
 
     try {
       if (mode === "login") await login(email, password);
@@ -65,25 +101,58 @@ export function AuthPage() {
           {mode === "register" && (
             <label>
               Name
-              <input value={name} onChange={(e) => setName(e.target.value)} />
+              <input
+                value={name}
+                onChange={(e) => {
+                  setName(e.target.value);
+                  setValidationErrors(prev => ({ ...prev, name: "" }));
+                }}
+                className={validationErrors.name ? "error-input" : ""}
+              />
+              {validationErrors.name && (
+                <span className="error-text">{validationErrors.name}</span>
+              )}
             </label>
           )}
 
           <label>
             Email
-            <input value={email} onChange={(e) => setEmail(e.target.value)} />
+            <input
+              type="email"
+              value={email}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                setValidationErrors(prev => ({ ...prev, email: "" }));
+              }}
+              className={validationErrors.email ? "error-input" : ""}
+            />
+            {validationErrors.email && (
+              <span className="error-text">{validationErrors.email}</span>
+            )}
           </label>
 
           <label>
             Password
             <input
-              value={password} 
-              onChange={(e) => setPassword(e.target.value)}
+              value={password}
+              onChange={(e) => {
+                setPassword(e.target.value);
+                setValidationErrors(prev => ({ ...prev, password: "" }));
+              }}
               type="password"
+              className={validationErrors.password ? "error-input" : ""}
             />
+            {validationErrors.password && (
+              <span className="error-text">{validationErrors.password}</span>
+            )}
+            {mode === "register" && (
+              <span className="muted" style={{ fontSize: "0.85rem", marginTop: "4px" }}>
+                Must be at least 10 characters
+              </span>
+            )}
           </label>
 
-          <button className="primary" type="submit">
+          <button className="primary" type="submit" disabled={!!status}>
             {mode === "login" ? "Login" : "Create account"}
           </button>
         </form>

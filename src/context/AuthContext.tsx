@@ -1,5 +1,6 @@
 // finance-frontend/src/context/AuthContext.tsx
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import toast from "react-hot-toast";
 import { login as apiLogin, me as apiMe, register as apiRegister, logout as apiLogout, type User } from "../lib/auth";
 import { getToken } from "../lib/api";
 
@@ -52,27 +53,54 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   async function login(email: string, password: string) {
-    setError("");
-    setStatus("Signing in...");
-    const u = await apiLogin(email, password);
-    setUser(u);
-    setStatus("");
+    try {
+      setError("");
+      setStatus("Signing in...");
+      const u = await apiLogin(email, password);
+      setUser(u);
+      setStatus("");
+      toast.success("Successfully logged in!");
+    } catch (e: any) {
+      const errorMessage = e.message || "Login failed";
+      setError(errorMessage);
+      setStatus("");
+      toast.error(errorMessage);
+      throw e;
+    }
   }
 
   async function register(email: string, password: string, name?: string) {
-    setError("");
-    setStatus("Creating account...");
-    const u = await apiRegister(email, password, name);
-    setUser(u);
-    setStatus("");
+    try {
+      setError("");
+      setStatus("Creating account...");
+      const u = await apiRegister(email, password, name);
+      setUser(u);
+      setStatus("");
+      toast.success("Account created successfully!");
+    } catch (e: any) {
+      const errorMessage = e.message || "Registration failed";
+      setError(errorMessage);
+      setStatus("");
+      toast.error(errorMessage);
+      throw e;
+    }
   }
 
   async function refreshMe() {
-    setError("");
-    setStatus("Refreshing profile...");
-    const u = await apiMe();
-    setUser(u);
-    setStatus("");
+    try {
+      setError("");
+      setStatus("Refreshing profile...");
+      const u = await apiMe();
+      setUser(u);
+      setStatus("");
+      toast.success("Profile refreshed");
+    } catch (e: any) {
+      const errorMessage = e.message || "Failed to refresh profile";
+      setError(errorMessage);
+      setStatus("");
+      toast.error(errorMessage);
+      throw e;
+    }
   }
 
   function logout() {

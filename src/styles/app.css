@@ -497,3 +497,70 @@ pre {
   gap: 10px;
   align-items: center;
 }
+
+/* --- Form validation styles --- */
+.error-input {
+  border-color: var(--danger) !important;
+  background: rgba(255, 92, 122, 0.08) !important;
+}
+
+.error-input:focus {
+  outline: 2px solid var(--danger);
+  outline-offset: 2px;
+}
+
+.error-text {
+  display: block;
+  color: var(--danger);
+  font-size: 0.85rem;
+  margin-top: 6px;
+  font-weight: 500;
+}
+
+/* --- Detail page styles --- */
+.detail-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.detail-row:last-child {
+  border-bottom: none;
+}
+
+.detail-label {
+  color: var(--muted);
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+
+.detail-value {
+  color: var(--text);
+  font-size: 0.95rem;
+  text-align: right;
+}
+
+/* --- Badge styles --- */
+.badge {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 12px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+.badge-success {
+  background: rgba(155, 255, 214, 0.15);
+  color: var(--accent-2);
+  border: 1px solid rgba(155, 255, 214, 0.3);
+}
+
+.badge-inactive {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--muted);
+  border: 1px solid var(--border);
+}
