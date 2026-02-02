@@ -1,11 +1,27 @@
 // finance-frontend/src/pages/DashboardPage.tsx
 import { useState, useEffect } from "react";
 import toast from "react-hot-toast";
+import {
+  DndContext,
+  closestCenter,
+  KeyboardSensor,
+  PointerSensor,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from "@dnd-kit/core";
+import {
+  arrayMove,
+  SortableContext,
+  sortableKeyboardCoordinates,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable";
 import { PageHeader } from "../components/PageHeader";
-import { DashboardCard } from "../components/DashboardCard";
+import { DraggableCard } from "../components/DraggableCard";
 import { getDashboardConfig, saveDashboardConfig, resetDashboardConfig } from "../lib/dashboard";
-import type { DashboardConfig, DashboardCardInstance, CardSize, InfoLevel } from "../types/dashboard";
+import type { DashboardConfig, DashboardCardInstance } from "../types/dashboard";
 import { getAllCardTypes } from "../config/cardRegistry";
+import { getInfoLevelForSize } from "../lib/cardUtils";
 
 export function DashboardPage() {
   const [dashboardConfig, setDashboardConfig] = useState<DashboardConfig | null>(null);
@@ -13,6 +29,14 @@ export function DashboardPage() {
   const [isEditMode, setIsEditMode] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+
+  // Setup sensors for drag and drop
+  const sensors = useSensors(
+    useSensor(PointerSensor),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    })
+  );
 
   // Load dashboard configuration from API
   useEffect(() => {
@@ -83,6 +107,11 @@ export function DashboardPage() {
   function updateCard(cardId: string, updates: Partial<DashboardCardInstance>) {
     if (!dashboardConfig) return;
 
+    // If size is being updated, automatically set the appropriate info level
+    if (updates.size) {
+      updates.infoLevel = getInfoLevelForSize(updates.size);
+    }
+
     setDashboardConfig({
       ...dashboardConfig,
       cards: dashboardConfig.cards.map((card) =>
@@ -107,11 +136,12 @@ export function DashboardPage() {
     const cardMetadata = getAllCardTypes().find((c) => c.id === cardType);
     if (!cardMetadata) return;
 
+    const defaultSize = cardMetadata.defaultSize;
     const newCard: DashboardCardInstance = {
       id: `${cardType}-${Date.now()}`,
       type: cardType,
-      size: cardMetadata.defaultSize,
-      infoLevel: cardMetadata.defaultInfoLevel,
+      size: defaultSize,
+      infoLevel: getInfoLevelForSize(defaultSize), // Auto-set based on size
       position: dashboardConfig.cards.length,
     };
 
@@ -120,6 +150,33 @@ export function DashboardPage() {
       cards: [...dashboardConfig.cards, newCard],
     });
     toast.success(`${cardMetadata.name} card added`);
+  }
+
+  function handleDragEnd(event: DragEndEvent) {
+    const { active, over } = event;
+
+    if (!over || active.id === over.id || !dashboardConfig) {
+      return;
+    }
+
+    const oldIndex = dashboardConfig.cards.findIndex((card) => card.id === active.id);
+    const newIndex = dashboardConfig.cards.findIndex((card) => card.id === over.id);
+
+    if (oldIndex === -1 || newIndex === -1) return;
+
+    // Reorder the cards array
+    const reorderedCards = arrayMove(dashboardConfig.cards, oldIndex, newIndex);
+
+    // Update positions
+    const cardsWithUpdatedPositions = reorderedCards.map((card, index) => ({
+      ...card,
+      position: index,
+    }));
+
+    setDashboardConfig({
+      ...dashboardConfig,
+      cards: cardsWithUpdatedPositions,
+    });
   }
 
   const hasUnsavedChanges =
@@ -212,49 +269,28 @@ export function DashboardPage() {
         </div>
       )}
 
-      <div className="dashboard-grid">
-        {sortedCards.map((cardInstance) => (
-          <div key={cardInstance.id} className="dashboard-card-container">
-            <DashboardCard
-              cardInstance={cardInstance}
-              isEditMode={isEditMode}
-            />
-
-            {isEditMode && (
-              <div className="card-controls">
-                <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
-                  <select
-                    value={cardInstance.size}
-                    onChange={(e) => updateCard(cardInstance.id, { size: e.target.value as CardSize })}
-                    style={{ fontSize: "0.85rem", padding: "4px 8px" }}
-                  >
-                    <option value="small">Small</option>
-                    <option value="medium">Medium</option>
-                    <option value="large">Large</option>
-                  </select>
-
-                  <select
-                    value={cardInstance.infoLevel}
-                    onChange={(e) => updateCard(cardInstance.id, { infoLevel: e.target.value as InfoLevel })}
-                    style={{ fontSize: "0.85rem", padding: "4px 8px" }}
-                  >
-                    <option value="minimal">Minimal</option>
-                    <option value="standard">Standard</option>
-                    <option value="detailed">Detailed</option>
-                  </select>
-
-                  <button
-                    onClick={() => removeCard(cardInstance.id)}
-                    style={{ fontSize: "0.85rem", padding: "4px 12px", background: "var(--danger)", color: "white", border: "none" }}
-                  >
-                    Remove
-                  </button>
-                </div>
-              </div>
-            )}
+      <DndContext
+        sensors={sensors}
+        collisionDetection={closestCenter}
+        onDragEnd={handleDragEnd}
+      >
+        <SortableContext
+          items={sortedCards.map((card) => card.id)}
+          strategy={verticalListSortingStrategy}
+        >
+          <div className="dashboard-grid">
+            {sortedCards.map((cardInstance) => (
+              <DraggableCard
+                key={cardInstance.id}
+                cardInstance={cardInstance}
+                isEditMode={isEditMode}
+                onUpdateCard={updateCard}
+                onRemoveCard={removeCard}
+              />
+            ))}
           </div>
-        ))}
-      </div>
+        </SortableContext>
+      </DndContext>
 
       {sortedCards.length === 0 && (
         <div className="card">

@@ -1,7 +1,7 @@
 // finance-frontend/src/layout/AppLayout.tsx
 import { useAuth } from "../context/AuthContext";
 import { UserMenu } from "../components/UserMenu";
-import { Sidebar } from "../components/Sidebar";
+import { TopNav } from "../components/TopNav";
 
 export function AppLayout({ children }: { children: React.ReactNode }) {
   const { user, refreshMe, logout } = useAuth();
@@ -9,24 +9,19 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="app-shell">
-      <Sidebar />
+      <header className="topbar">
+        <TopNav />
 
-      <div className="app-main">
-        <header className="topbar">
-          <div className="brand">
-            <div className="brand-title" style={{ fontSize: 18, fontWeight: 900, margin: 0 }}>
-              {user.name ?? "Finance"}
-            </div>
-            <div className="brand-subtitle">
-              Signed in as {user.email}
-            </div>
+        <div className="topbar-right">
+          <div className="user-info">
+            <div className="user-name">{user.name ?? "Finance"}</div>
+            <div className="user-email">{user.email}</div>
           </div>
-
           <UserMenu user={user} onMe={refreshMe} onLogout={logout} />
-        </header>
+        </div>
+      </header>
 
-        <main className="app-content">{children}</main>
-      </div>
+      <main className="app-content">{children}</main>
     </div>
   );
 }
