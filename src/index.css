@@ -1,0 +1,17 @@
+/* finance-frontend/src/index.css */
+
+/* keep this minimal; App.css defines the theme */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+}

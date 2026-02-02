@@ -1,0 +1,499 @@
+/* finance-frontend/src/App.css */
+
+/* --- Theme tokens --- */
+:root {
+  --bg: #0b0f19;
+  --panel: rgba(255, 255, 255, 0.06);
+  --panel-2: rgba(255, 255, 255, 0.09);
+  --text: rgba(255, 255, 255, 0.92);
+  --muted: rgba(255, 255, 255, 0.68);
+  --border: rgba(255, 255, 255, 0.12);
+  --shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
+  --ring: 0 0 0 3px rgba(120, 150, 255, 0.25);
+
+  --accent: #7c9cff;
+  --accent-2: #9bffd6;
+
+  --danger: #ff5c7a;
+
+  --radius: 16px;
+  --radius-sm: 12px;
+
+  --font: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji",
+    "Segoe UI Emoji";
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    --bg: #f6f7fb;
+    --panel: rgba(0, 0, 0, 0.035);
+    --panel-2: rgba(0, 0, 0, 0.06);
+    --text: rgba(10, 15, 25, 0.92);
+    --muted: rgba(10, 15, 25, 0.62);
+    --border: rgba(10, 15, 25, 0.12);
+    --shadow: 0 18px 40px rgba(10, 15, 25, 0.12);
+
+    --accent: #2a63ff;
+    --accent-2: #00a56b;
+    --danger: #d22b4c;
+  }
+}
+
+/* --- Base reset-ish --- */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font);
+  color: var(--text);
+  background: radial-gradient(1000px 700px at 10% 10%, rgba(124, 156, 255, 0.16), transparent 60%),
+    radial-gradient(900px 650px at 90% 0%, rgba(155, 255, 214, 0.12), transparent 55%),
+    radial-gradient(900px 650px at 60% 100%, rgba(124, 156, 255, 0.08), transparent 55%),
+    var(--bg);
+  line-height: 1.4;
+}
+
+/* --- App shell --- */
+#root {
+  max-width: 980px;
+  margin: 0 auto;
+  padding: 48px 20px 72px;
+}
+
+/* A nice header baseline (if you use h1/h2) */
+h1 {
+  margin: 0 0 14px;
+  font-size: 34px;
+  letter-spacing: -0.02em;
+}
+
+h3 {
+  margin: 0 0 10px;
+  font-size: 16px;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+/* --- Generic card --- */
+.card {
+  background: linear-gradient(180deg, var(--panel), rgba(255, 255, 255, 0.03));
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 18px;
+  backdrop-filter: blur(10px);
+}
+
+/* --- Buttons --- */
+button {
+  appearance: none;
+  border: 1px solid var(--border);
+  background: var(--panel-2);
+  color: var(--text);
+  border-radius: 12px;
+  padding: 10px 12px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 120ms ease, background 120ms ease, border-color 120ms ease;
+}
+
+button:hover {
+  transform: translateY(-1px);
+  border-color: rgba(124, 156, 255, 0.35);
+}
+
+button:active {
+  transform: translateY(0px);
+}
+
+button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  transform: none;
+}
+
+/* Primary button helper (add className="primary") */
+button.primary {
+  background: linear-gradient(135deg, rgba(124, 156, 255, 0.95), rgba(155, 255, 214, 0.75));
+  border-color: rgba(255, 255, 255, 0.18);
+  color: rgba(10, 15, 25, 0.92);
+}
+
+button.primary:hover {
+  border-color: rgba(255, 255, 255, 0.35);
+}
+
+/* --- Inputs --- */
+label {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--muted);
+  text-align: left;
+}
+
+input {
+  width: 100%;
+  border: 1px solid var(--border);
+  background: rgba(0, 0, 0, 0.12);
+  color: var(--text);
+  border-radius: 12px;
+  padding: 10px 12px;
+  font-size: 14px;
+  outline: none;
+  transition: box-shadow 120ms ease, border-color 120ms ease, background 120ms ease;
+}
+
+@media (prefers-color-scheme: light) {
+  input {
+    background: rgba(255, 255, 255, 0.7);
+  }
+}
+
+input:focus {
+  border-color: rgba(124, 156, 255, 0.5);
+  box-shadow: var(--ring);
+}
+
+/* --- Utility text --- */
+.muted {
+  color: var(--muted);
+}
+
+/* --- Status / alerts --- */
+.status {
+  margin-top: 10px;
+  font-size: 14px;
+  color: var(--muted);
+  text-align: left;
+}
+
+.error {
+  margin-top: 10px;
+  font-size: 14px;
+  color: var(--danger);
+  text-align: left;
+}
+
+/* --- Code block-ish output --- */
+pre {
+  margin: 0;
+  padding: 14px;
+  background: rgba(0, 0, 0, 0.18);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  overflow: auto;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+@media (prefers-color-scheme: light) {
+  pre {
+    background: rgba(10, 15, 25, 0.04);
+  }
+}
+
+/* --- Simple layout helpers (optional) --- */
+.row {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.row.space {
+  justify-content: space-between;
+}
+
+.stack {
+  display: grid;
+  gap: 12px;
+}
+ 
+
+
+
+/* finance-frontend/src/App.css */
+
+/* --- Top bar --- */
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.brand {
+  display: grid;
+  gap: 4px;
+}
+
+.brand-title {
+  font-size: 28px;
+  margin: 0;
+  letter-spacing: -0.02em;
+}
+
+.brand-subtitle {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+/* --- Dashboard layout --- */
+.dashboard-grid {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: 1.2fr 0.8fr;
+}
+
+@media (max-width: 860px) {
+  .dashboard-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* --- User dropdown --- */
+.dropdown {
+  position: relative;
+  display: inline-flex;
+  justify-content: flex-end;
+}
+
+.dropdown-menu {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  min-width: 220px;
+  padding: 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: linear-gradient(180deg, var(--panel-2), rgba(255, 255, 255, 0.03));
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(10px);
+  z-index: 20;
+}
+
+.dropdown-item {
+  width: 100%;
+  text-align: left;
+  border-radius: 10px;
+  padding: 10px 10px;
+}
+
+.dropdown-meta {
+  padding: 8px 10px 10px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 8px;
+}
+
+.dropdown-name {
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.dropdown-email {
+  color: var(--muted);
+  font-size: 12px;
+  margin-top: 2px;
+}
+
+
+/* finance-frontend/src/styles/app.css */
+
+.card-title-link {
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.card-title-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.list-row-link {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.03);
+  text-decoration: none;
+  color: var(--text);
+}
+
+.list-row-link:hover {
+  border-color: rgba(124, 156, 255, 0.35);
+  transform: translateY(-1px);
+}
+
+.inline-link {
+  color: var(--accent);
+  text-decoration: none;
+}
+.inline-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.select {
+  width: 100%;
+  border: 1px solid var(--border);
+  background: rgba(0, 0, 0, 0.12);
+  color: var(--text);
+  border-radius: 12px;
+  padding: 10px 12px;
+  font-size: 14px;
+  outline: none;
+}
+@media (prefers-color-scheme: light) {
+  .select {
+    background: rgba(255, 255, 255, 0.7);
+  }
+}
+.select:focus {
+  border-color: rgba(124, 156, 255, 0.5);
+  box-shadow: var(--ring);
+}
+
+
+/* finance-frontend/src/styles/app.css */
+
+/* --- App shell layout --- */
+.app-shell {
+  display: grid;
+  grid-template-columns: 260px 1fr;
+  min-height: 100vh;
+}
+
+.app-main {
+  min-width: 0;
+}
+
+.app-content {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 22px 20px 64px;
+}
+
+@media (max-width: 980px) {
+  .app-shell {
+    grid-template-columns: 1fr;
+  }
+  .sidebar {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    border-radius: 0;
+  }
+}
+
+/* Override #root padding from earlier */
+
+/* --- Sidebar --- */
+.sidebar {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  padding: 18px 14px;
+  border-right: 1px solid var(--border);
+  background: linear-gradient(180deg, var(--panel), rgba(255, 255, 255, 0.02));
+  backdrop-filter: blur(10px);
+}
+
+.sidebar-brand {
+  padding: 10px 10px 14px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 10px;
+}
+
+.sidebar-title {
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  font-size: 18px;
+}
+
+.sidebar-subtitle {
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.sidebar-nav {
+  display: grid;
+  gap: 6px;
+  padding: 8px 6px;
+}
+
+.sidebar-link {
+  text-decoration: none;
+  color: var(--text);
+  border: 1px solid transparent;
+  background: rgba(255, 255, 255, 0.03);
+  padding: 10px 10px;
+  border-radius: 12px;
+  font-weight: 700;
+  font-size: 14px;
+  transition: transform 120ms ease, border-color 120ms ease, background 120ms ease;
+}
+
+.sidebar-link:hover {
+  transform: translateY(-1px);
+  border-color: rgba(124, 156, 255, 0.35);
+}
+
+.sidebar-link.active {
+  background: linear-gradient(135deg, rgba(124, 156, 255, 0.22), rgba(155, 255, 214, 0.12));
+  border-color: rgba(124, 156, 255, 0.35);
+}
+
+.sidebar-foot {
+  position: absolute;
+  bottom: 14px;
+  left: 14px;
+  right: 14px;
+  font-size: 12px;
+}
+
+/* --- Topbar tweaks in shell --- */
+.topbar {
+  padding: 16px 20px 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+/* --- Page header --- */
+.page-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.page-title {
+  margin: 0;
+  font-size: 26px;
+  letter-spacing: -0.02em;
+}
+
+.page-subtitle {
+  margin-top: 4px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.page-header-right {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
