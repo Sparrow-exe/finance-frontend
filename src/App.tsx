@@ -1,43 +1,10 @@
 // finance-frontend/src/App.tsx
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { useAuth } from "./context/AuthContext";
-import { AppLayout } from "./layout/AppLayout";
-import { AuthPage } from "./pages/AuthPage";
 import { DashboardPage } from "./pages/DashboardPage";
-import { AccountsPage } from "./pages/AccountsPage";
-import { AccountDetailPage } from "./pages/AccountDetailPage";
-import { RulesPage } from "./pages/RulesPage";
-import { ImportPage } from "./pages/ImportPage";
-
-
-function ProtectedApp() {
-  const { isAuthed, initializing } = useAuth();
-
-  if (initializing) {
-    return (
-      <div className="stack">
-        <div className="card">
-          <div className="muted">Loading...</div>
-        </div>
-      </div>
-    );
-  }
-
-  if (!isAuthed) return <Navigate to="/login" replace />;
-
-  return (
-    <AppLayout>
-      <Routes>
-        <Route path="/" element={<DashboardPage />} />
-        <Route path="/accounts" element={<AccountsPage />} />
-        <Route path="/accounts/:accountKey" element={<AccountDetailPage />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
-        <Route path="/rules" element={<RulesPage />} />
-        <Route path="/import" element={<ImportPage />} />
-      </Routes>
-    </AppLayout>
-  );
-}
+import { LoginPage } from "./pages/LoginPage";
+import { RegisterPage } from "./pages/RegisterPage";
+import { ProtectedLayout } from "./layout/ProtectedLayout";
 
 export default function App() {
   const { isAuthed } = useAuth();
@@ -45,8 +12,14 @@ export default function App() {
   return (
     <BrowserRouter>
       <Routes>
-        <Route path="/login" element={isAuthed ? <Navigate to="/" replace /> : <AuthPage />} />
-        <Route path="/*" element={<ProtectedApp />} />
+        <Route path="/login" element={isAuthed ? <Navigate to="/" replace /> : <LoginPage />} />
+        <Route path="/register" element={isAuthed ? <Navigate to="/" replace /> : <RegisterPage />} />
+
+        <Route element={<ProtectedLayout />}>
+          <Route path="/" element={<DashboardPage />} />
+        </Route>
+
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>
   );
