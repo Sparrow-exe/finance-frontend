@@ -69,9 +69,96 @@ a:hover {
   text-decoration: underline;
 }
 
+/* --- App shell --- */
+.app {
+  min-height: 100vh;
+  display: grid;
+  grid-template-rows: auto 1fr;
+}
+
+.app-main {
+  padding: 18px 16px 40px;
+}
+
+.shell {
+  width: min(1100px, 100%);
+  margin: 0 auto;
+  display: grid;
+  gap: 12px;
+}
+
+/* --- Top nav --- */
+.topnav {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: color-mix(in srgb, var(--bg), transparent 10%);
+  border-bottom: 1px solid var(--border);
+  backdrop-filter: blur(10px);
+}
+
+.topnav-inner {
+  width: min(1100px, 100%);
+  margin: 0 auto;
+  padding: 10px 16px;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 12px;
+  align-items: center;
+}
+
+.brand-link {
+  color: var(--text);
+  font-weight: 900;
+  letter-spacing: -0.02em;
+}
+
+.nav {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.nav-right {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.nav-link {
+  display: inline-flex;
+  padding: 8px 10px;
+  border-radius: 12px;
+  border: 1px solid transparent;
+  color: var(--muted);
+  font-weight: 700;
+  font-size: 13px;
+}
+
+.nav-link:hover {
+  text-decoration: none;
+  color: var(--text);
+  border-color: rgba(124, 156, 255, 0.25);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.nav-link.active {
+  color: var(--text);
+  border-color: rgba(124, 156, 255, 0.35);
+  background: rgba(124, 156, 255, 0.10);
+}
+
 h1 {
   margin: 0;
   font-size: 32px;
+  letter-spacing: -0.02em;
+}
+
+h2,
+h3 {
+  margin: 0;
   letter-spacing: -0.02em;
 }
 
@@ -116,6 +203,11 @@ h1 {
   backdrop-filter: blur(10px);
 }
 
+.card.soft {
+  background: rgba(255, 255, 255, 0.03);
+  box-shadow: none;
+}
+
 /* --- Buttons --- */
 button {
   appearance: none;
@@ -153,6 +245,10 @@ button.primary {
 
 button.primary:hover {
   border-color: rgba(255, 255, 255, 0.35);
+}
+
+button.ghost {
+  background: transparent;
 }
 
 /* --- Inputs --- */
@@ -242,6 +338,127 @@ select:focus {
 textarea:focus {
   border-color: rgba(124, 156, 255, 0.5);
   box-shadow: var(--ring);
+}
+
+/* --- Tabs --- */
+.tabs {
+  display: inline-flex;
+  gap: 8px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.tab {
+  border-radius: 999px;
+  padding: 8px 12px;
+  font-size: 13px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font-weight: 800;
+}
+
+.tab:hover {
+  transform: none;
+  border-color: rgba(124, 156, 255, 0.25);
+  color: var(--text);
+}
+
+.tab.active {
+  background: rgba(124, 156, 255, 0.12);
+  border-color: rgba(124, 156, 255, 0.35);
+  color: var(--text);
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 18px;
+  padding: 0 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+/* --- Modal --- */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: rgba(0, 0, 0, 0.45);
+  display: grid;
+  place-items: center;
+  padding: 18px;
+}
+
+.modal {
+  width: min(640px, 100%);
+  max-height: min(82vh, 880px);
+  overflow: auto;
+  border-radius: 18px;
+  border: 1px solid var(--border);
+  background: linear-gradient(180deg, var(--panel), rgba(255, 255, 255, 0.03));
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(12px);
+}
+
+.modal-header {
+  position: sticky;
+  top: 0;
+  background: color-mix(in srgb, var(--bg), transparent 60%);
+  border-bottom: 1px solid var(--border);
+  padding: 12px 14px;
+}
+
+.modal-body {
+  padding: 14px;
+}
+
+.modal-footer {
+  border-top: 1px solid var(--border);
+  padding: 12px 14px;
+}
+
+/* --- Two pane --- */
+.split {
+  display: grid;
+  grid-template-columns: 320px 1fr;
+  gap: 12px;
+}
+
+@media (max-width: 900px) {
+  .split {
+    grid-template-columns: 1fr;
+  }
+}
+
+.panel {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: rgba(255, 255, 255, 0.03);
+  overflow: hidden;
+}
+
+.panel-header {
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.panel-body {
+  padding: 12px 14px;
+}
+
+.scroll {
+  max-height: 70vh;
+  overflow: auto;
 }
 
 /* --- Status / alerts --- */

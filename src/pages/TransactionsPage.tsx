@@ -94,19 +94,13 @@ export function TransactionsPage() {
   }, [transactions]);
 
   return (
-    <div className="page">
-      <div className="container stack" style={{ width: "min(1100px, 100%)" }}>
-        <header className="row space">
-          <div className="stack" style={{ gap: 6 }}>
-            <h1>Transactions</h1>
-            <div className="muted">
-              {loading ? "Loading…" : `${transactions.length} shown`} • Total: {formatMoney(String(total))}
-            </div>
-          </div>
-          <div className="row" style={{ flexWrap: "wrap" }}>
-            <Link to="/">Dashboard</Link>
-          </div>
-        </header>
+    <div className="shell">
+      <div className="stack" style={{ gap: 4 }}>
+        <h1>Transactions</h1>
+        <div className="muted">
+          {loading ? "Loading…" : `${transactions.length} shown`} • Total: {formatMoney(String(total))}
+        </div>
+      </div>
 
         <div className="card stack">
           <div className="row space">
@@ -216,8 +210,6 @@ export function TransactionsPage() {
             </div>
           )}
         </div>
-      </div>
     </div>
   );
 }
-

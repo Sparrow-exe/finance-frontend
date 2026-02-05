@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
-import { Link } from "react-router-dom";
+import { Modal } from "../components/Modal";
 import { listCategories, type Category } from "../lib/categories";
 import {
   createMerchant,
@@ -22,7 +22,6 @@ import {
 } from "../lib/rules";
 
 type MatchMode = "auto" | "text" | "regex";
-
 const TYPES = ["expense", "income", "transfer", "refund"] as const;
 
 function hasRegexMeta(s: string) {
@@ -58,109 +57,6 @@ function categoryLabel(cat: Category, byId: Map<string, Category>) {
   return parent ? `${parent.name} / ${cat.name}` : cat.name;
 }
 
-function CategoryPicker(props: {
-  label: string;
-  categories: Category[];
-  valueId: string | null;
-  onChange: (valueId: string | null) => void;
-  inheritLabel: string;
-}) {
-  const { label, categories, valueId, onChange, inheritLabel } = props;
-  const byId = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
-  const parents = useMemo(() => categories.filter((c) => !c.parentId), [categories]);
-  const childrenByParent = useMemo(() => {
-    const m = new Map<string, Category[]>();
-    for (const c of categories) {
-      if (!c.parentId) continue;
-      const arr = m.get(c.parentId) ?? [];
-      arr.push(c);
-      m.set(c.parentId, arr);
-    }
-    for (const [k, arr] of m) {
-      arr.sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name));
-      m.set(k, arr);
-    }
-    return m;
-  }, [categories]);
-
-  const { parentId, childId } = useMemo(() => {
-    if (!valueId) return { parentId: "", childId: "" };
-    const cat = byId.get(valueId);
-    if (cat?.parentId) return { parentId: cat.parentId, childId: cat.id };
-    return { parentId: valueId, childId: "" };
-  }, [valueId, byId]);
-
-  const children = parentId ? childrenByParent.get(parentId) ?? [] : [];
-
-  return (
-    <div className="stack" style={{ gap: 8 }}>
-      <div className="muted">{label}</div>
-      <div className="row" style={{ alignItems: "flex-start" }}>
-        <label style={{ flex: 1 }}>
-          <span>Category</span>
-          <select
-            value={parentId}
-            onChange={(e) => {
-              const next = e.target.value || "";
-              if (!next) {
-                onChange(null);
-              } else {
-                onChange(next);
-              }
-            }}
-          >
-            <option value="">{inheritLabel}</option>
-            {parents
-              .slice()
-              .sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name))
-              .map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-          </select>
-        </label>
-
-        <label style={{ flex: 1 }}>
-          <span>Subcategory</span>
-          <select
-            value={childId}
-            disabled={!parentId || children.length === 0}
-            onChange={(e) => {
-              const next = e.target.value || "";
-              if (!parentId) return;
-              if (!next) onChange(parentId);
-              else onChange(next);
-            }}
-          >
-            <option value="">(No subcategory)</option>
-            {children.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
-
-      {valueId && (
-        <div className="muted" style={{ fontSize: 12 }}>
-          Selected: {(() => {
-            const cat = byId.get(valueId);
-            return cat ? categoryLabel(cat, byId) : valueId;
-          })()}
-        </div>
-      )}
-    </div>
-  );
-}
-
-function matcherSummary(m: Matcher) {
-  const base = `#${m.id} • p${m.priority} • ${m.enabled ? "on" : "off"}`;
-  const pattern = m.matchType === "regex" ? `(?i)${m.pattern}` : m.pattern;
-  return `${base} • ${m.matchType}: ${pattern}`;
-}
-
 function parseExampleTransactionJson(s: string): { description: string; memo?: string; merchant?: string } {
   const parsed = JSON.parse(s);
   const description = String(parsed.descriptionRaw ?? parsed.description ?? "");
@@ -169,38 +65,78 @@ function parseExampleTransactionJson(s: string): { description: string; memo?: s
   return { description, memo, merchant };
 }
 
+function matcherSummary(m: Matcher) {
+  const pattern = m.matchType === "regex" ? `(?i)${m.pattern}` : m.pattern;
+  return `#${m.id} • p${m.priority} • ${m.enabled ? "on" : "off"} • ${m.matchType}: ${pattern}`;
+}
+
+type MerchantDraft = {
+  name: string;
+  defaultCategoryId: string | null;
+  defaultType: string;
+  excludeDefault: boolean;
+  notes: string;
+};
+
+type MatcherDraft = {
+  priority: string;
+  enabled: boolean;
+  matchMode: MatchMode;
+  matchInput: string;
+  wordBoundaries: boolean;
+  overrideCategoryId: string | null;
+  overrideType: string;
+  overrideExclude: "inherit" | "true" | "false";
+  conditionsJson: string;
+};
+
+function emptyMerchantDraft(): MerchantDraft {
+  return {
+    name: "",
+    defaultCategoryId: null,
+    defaultType: "",
+    excludeDefault: false,
+    notes: "",
+  };
+}
+
+function emptyMatcherDraft(): MatcherDraft {
+  return {
+    priority: "10",
+    enabled: true,
+    matchMode: "auto",
+    matchInput: "",
+    wordBoundaries: true,
+    overrideCategoryId: null,
+    overrideType: "",
+    overrideExclude: "inherit",
+    conditionsJson: "",
+  };
+}
+
 export function RulesPage() {
-  const [categories, setCategories] = useState<Category[]>([]);
-  const [merchants, setMerchants] = useState<MerchantSummary[]>([]);
-  const [selectedMerchantId, setSelectedMerchantId] = useState<string | null>(null);
-  const [merchantDetail, setMerchantDetail] = useState<MerchantDetail | null>(null);
   const [loading, setLoading] = useState(true);
+  const [merchants, setMerchants] = useState<MerchantSummary[]>([]);
+  const [merchantDetail, setMerchantDetail] = useState<MerchantDetail | null>(null);
+  const [selectedMerchantId, setSelectedMerchantId] = useState<string | null>(null);
+  const [merchantFilter, setMerchantFilter] = useState("");
 
-  // merchant editor
-  const [merchantEditingId, setMerchantEditingId] = useState<string | null>(null);
-  const [merchantName, setMerchantName] = useState("");
-  const [merchantDefaultCategoryId, setMerchantDefaultCategoryId] = useState<string | null>(null);
-  const [merchantDefaultType, setMerchantDefaultType] = useState<string>("");
-  const [merchantExcludeDefault, setMerchantExcludeDefault] = useState(false);
-  const [merchantNotes, setMerchantNotes] = useState("");
+  const [categories, setCategories] = useState<Category[]>([]);
+  const categoryById = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
+
+  // Merchant modal
+  const [merchantModalOpen, setMerchantModalOpen] = useState(false);
   const [merchantSaving, setMerchantSaving] = useState(false);
+  const [merchantEditingId, setMerchantEditingId] = useState<string | null>(null);
+  const [merchantDraft, setMerchantDraft] = useState<MerchantDraft>(() => emptyMerchantDraft());
 
-  // matcher editor
-  const [matcherEditingId, setMatcherEditingId] = useState<number | null>(null);
-  const [priority, setPriority] = useState<string>("10");
-  const [enabled, setEnabled] = useState(true);
-  const [conditionsJson, setConditionsJson] = useState("");
-
-  const [overrideCategoryId, setOverrideCategoryId] = useState<string | null>(null);
-  const [overrideType, setOverrideType] = useState<string>(""); // "" = inherit
-  const [overrideExclude, setOverrideExclude] = useState<"inherit" | "true" | "false">("inherit");
-
-  const [matchMode, setMatchMode] = useState<MatchMode>("auto");
-  const [matchInput, setMatchInput] = useState("");
-  const [wordBoundaries, setWordBoundaries] = useState(true);
+  // Matcher modal
+  const [matcherModalOpen, setMatcherModalOpen] = useState(false);
   const [matcherSaving, setMatcherSaving] = useState(false);
+  const [matcherEditingId, setMatcherEditingId] = useState<number | null>(null);
+  const [matcherDraft, setMatcherDraft] = useState<MatcherDraft>(() => emptyMatcherDraft());
 
-  // testing
+  // Testing
   const [exampleJson, setExampleJson] = useState(
     JSON.stringify(
       {
@@ -218,110 +154,95 @@ export function RulesPage() {
   const [matcherTestResult, setMatcherTestResult] = useState<any>(null);
   const [matcherTxnTestResult, setMatcherTxnTestResult] = useState<any>(null);
 
-  const categoryById = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
-
   const computedRegex = useMemo(() => {
-    const input = matchInput.trim();
+    const input = matcherDraft.matchInput.trim();
     if (!input) return "";
-    const mode: MatchMode = matchMode === "auto" ? (hasRegexMeta(input) ? "regex" : "text") : matchMode;
-    if (mode === "text") return buildRegexFromText(input, { wordBoundaries });
+    const mode: MatchMode =
+      matcherDraft.matchMode === "auto" ? (hasRegexMeta(input) ? "regex" : "text") : matcherDraft.matchMode;
+    if (mode === "text") return buildRegexFromText(input, { wordBoundaries: matcherDraft.wordBoundaries });
     return normalizeRegexInput(input);
-  }, [matchInput, matchMode, wordBoundaries]);
+  }, [matcherDraft.matchInput, matcherDraft.matchMode, matcherDraft.wordBoundaries]);
 
-  const matchers = useMemo(() => merchantDetail?.matchers ?? [], [merchantDetail]);
+  const filteredMerchants = useMemo(() => {
+    const q = merchantFilter.trim().toLowerCase();
+    if (!q) return merchants;
+    return merchants.filter((m) => m.name.toLowerCase().includes(q));
+  }, [merchants, merchantFilter]);
 
-  function resetMerchantEditor() {
-    setMerchantEditingId(null);
-    setMerchantName("");
-    setMerchantDefaultCategoryId(null);
-    setMerchantDefaultType("");
-    setMerchantExcludeDefault(false);
-    setMerchantNotes("");
-  }
+  const matchers = useMemo(() => {
+    const arr = merchantDetail?.matchers ?? [];
+    return arr.slice().sort((a, b) => a.priority - b.priority || a.id - b.id);
+  }, [merchantDetail]);
 
-  function startEditMerchant(m: MerchantDetail | MerchantSummary) {
-    setMerchantEditingId(m.id);
-    setMerchantName(m.name ?? "");
-    setMerchantDefaultCategoryId(m.defaultCategoryId ?? null);
-    setMerchantDefaultType(m.defaultType ?? "");
-    setMerchantExcludeDefault(!!m.excludeDefault);
-    setMerchantNotes(m.notes ?? "");
-  }
+  async function refreshList(opts?: { keepSelection?: boolean }) {
+    const keepSelection = opts?.keepSelection ?? true;
+    const [cats, ms] = await Promise.all([listCategories(), listMerchants()]);
+    setCategories(cats);
+    setMerchants(ms);
 
-  function resetMatcherEditor() {
-    setMatcherEditingId(null);
-    setPriority("10");
-    setEnabled(true);
-    setConditionsJson("");
-    setOverrideCategoryId(null);
-    setOverrideType("");
-    setOverrideExclude("inherit");
-    setMatchMode("auto");
-    setMatchInput("");
-    setWordBoundaries(true);
-  }
-
-  function startEditMatcher(m: Matcher) {
-    setMatcherEditingId(m.id);
-    setPriority(String(m.priority ?? 10));
-    setEnabled(!!m.enabled);
-    setConditionsJson(m.conditionsJson ?? "");
-    setOverrideCategoryId(m.overrideCategoryId ?? null);
-    setOverrideType(m.overrideType ?? "");
-    setOverrideExclude(m.overrideExclude === null ? "inherit" : m.overrideExclude ? "true" : "false");
-
-    setMatchMode("regex");
-    setMatchInput(m.matchType === "regex" ? `(?i)${m.pattern}` : m.pattern);
-    setWordBoundaries(true);
-  }
-
-  async function refresh() {
-    try {
-      setLoading(true);
-      const [cats, ms] = await Promise.all([listCategories(), listMerchants()]);
-      setCategories(cats);
-      setMerchants(ms);
-
-      const nextSelected = selectedMerchantId ?? ms[0]?.id ?? null;
-      setSelectedMerchantId(nextSelected);
-      if (nextSelected) {
-        const detail = await getMerchant(nextSelected);
-        setMerchantDetail(detail);
-      } else {
-        setMerchantDetail(null);
-      }
-    } catch (e: any) {
-      toast.error(e.message || "Failed to load merchants/rules");
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  async function loadMerchant(id: string) {
-    try {
-      setLoading(true);
-      const detail = await getMerchant(id);
-      setSelectedMerchantId(id);
+    const nextSelected =
+      keepSelection && selectedMerchantId ? selectedMerchantId : ms[0]?.id ?? null;
+    setSelectedMerchantId(nextSelected);
+    if (nextSelected) {
+      const detail = await getMerchant(nextSelected);
       setMerchantDetail(detail);
-      resetMatcherEditor();
-      setMatcherTestResult(null);
-      setMatcherTxnTestResult(null);
-    } catch (e: any) {
-      toast.error(e.message || "Failed to load merchant");
-    } finally {
-      setLoading(false);
+    } else {
+      setMerchantDetail(null);
     }
+  }
+
+  async function selectMerchant(id: string) {
+    setSelectedMerchantId(id);
+    setMatcherTestResult(null);
+    setMatcherTxnTestResult(null);
+    const detail = await getMerchant(id);
+    setMerchantDetail(detail);
   }
 
   useEffect(() => {
-    refresh();
+    (async () => {
+      try {
+        setLoading(true);
+        await refreshList({ keepSelection: false });
+      } catch (e: any) {
+        toast.error(e.message || "Failed to load rules");
+      } finally {
+        setLoading(false);
+      }
+    })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Merchant modal helpers
+  function openCreateMerchant() {
+    setMerchantEditingId(null);
+    setMerchantDraft(emptyMerchantDraft());
+    setMerchantModalOpen(true);
+  }
+
+  function openEditMerchant() {
+    if (!merchantDetail) return;
+    setMerchantEditingId(merchantDetail.id);
+    setMerchantDraft({
+      name: merchantDetail.name ?? "",
+      defaultCategoryId: merchantDetail.defaultCategoryId ?? null,
+      defaultType: merchantDetail.defaultType ?? "",
+      excludeDefault: !!merchantDetail.excludeDefault,
+      notes: merchantDetail.notes ?? "",
+    });
+    setMerchantModalOpen(true);
+  }
+
+  function closeMerchantModal() {
+    if (merchantSaving) return;
+    setMerchantModalOpen(false);
+    setMerchantEditingId(null);
+    setMerchantDraft(emptyMerchantDraft());
+  }
+
   async function onSaveMerchant(e: React.FormEvent) {
     e.preventDefault();
-    const name = merchantName.trim();
-    if (!name) {
+    if (!merchantDraft.name.trim()) {
       toast.error("Merchant name is required");
       return;
     }
@@ -329,26 +250,25 @@ export function RulesPage() {
     try {
       setMerchantSaving(true);
       const payload = {
-        name,
-        defaultCategoryId: merchantDefaultCategoryId,
-        defaultType: merchantDefaultType || null,
-        excludeDefault: merchantExcludeDefault,
-        notes: merchantNotes.trim() ? merchantNotes.trim() : null,
+        name: merchantDraft.name.trim(),
+        defaultCategoryId: merchantDraft.defaultCategoryId,
+        defaultType: merchantDraft.defaultType || null,
+        excludeDefault: merchantDraft.excludeDefault,
+        notes: merchantDraft.notes.trim() ? merchantDraft.notes.trim() : null,
       };
 
       if (merchantEditingId) {
         const updated = await updateMerchant(merchantEditingId, payload);
-        setMerchantDetail((prev) => (prev?.id === updated.id ? updated : prev));
         toast.success("Merchant updated");
-        resetMerchantEditor();
-        await refresh();
-        await loadMerchant(updated.id);
+        closeMerchantModal();
+        await refreshList({ keepSelection: true });
+        await selectMerchant(updated.id);
       } else {
         const created = await createMerchant(payload);
         toast.success("Merchant created");
-        resetMerchantEditor();
-        await refresh();
-        await loadMerchant(created.id);
+        closeMerchantModal();
+        await refreshList({ keepSelection: true });
+        await selectMerchant(created.id);
       }
     } catch (e: any) {
       toast.error(e.message || "Failed to save merchant");
@@ -363,38 +283,63 @@ export function RulesPage() {
     try {
       await deleteMerchant(id);
       toast.success("Merchant deleted");
-      resetMerchantEditor();
-      resetMatcherEditor();
-      setMatcherTestResult(null);
-      setMatcherTxnTestResult(null);
-      await refresh();
+      await refreshList({ keepSelection: false });
     } catch (e: any) {
       toast.error(e.message || "Failed to delete merchant");
     }
   }
 
+  // Matcher modal helpers
+  function openCreateMatcher() {
+    if (!selectedMerchantId) return;
+    setMatcherEditingId(null);
+    setMatcherDraft(emptyMatcherDraft());
+    setMatcherModalOpen(true);
+  }
+
+  function openEditMatcher(m: Matcher) {
+    setMatcherEditingId(m.id);
+    setMatcherDraft({
+      priority: String(m.priority ?? 10),
+      enabled: !!m.enabled,
+      matchMode: "regex",
+      matchInput: m.matchType === "regex" ? `(?i)${m.pattern}` : m.pattern,
+      wordBoundaries: true,
+      overrideCategoryId: m.overrideCategoryId ?? null,
+      overrideType: m.overrideType ?? "",
+      overrideExclude: m.overrideExclude === null ? "inherit" : m.overrideExclude ? "true" : "false",
+      conditionsJson: m.conditionsJson ?? "",
+    });
+    setMatcherModalOpen(true);
+  }
+
+  function closeMatcherModal() {
+    if (matcherSaving) return;
+    setMatcherModalOpen(false);
+    setMatcherEditingId(null);
+    setMatcherDraft(emptyMatcherDraft());
+  }
+
   async function onSaveMatcher(e: React.FormEvent) {
     e.preventDefault();
-    if (!selectedMerchantId) {
-      toast.error("Select a merchant first");
-      return;
-    }
+    if (!selectedMerchantId) return;
+
     if (!computedRegex) {
       toast.error("Enter a match value");
       return;
     }
 
-    const p = Number.parseInt(priority || "10", 10);
+    const p = Number.parseInt(matcherDraft.priority || "10", 10);
     if (!Number.isFinite(p) || p < 0) {
       toast.error("Priority must be a non-negative integer");
       return;
     }
 
     let parsedConditions: string | null = null;
-    if (conditionsJson.trim()) {
+    if (matcherDraft.conditionsJson.trim()) {
       try {
-        JSON.parse(conditionsJson);
-        parsedConditions = conditionsJson.trim();
+        JSON.parse(matcherDraft.conditionsJson);
+        parsedConditions = matcherDraft.conditionsJson.trim();
       } catch {
         toast.error("conditionsJson must be valid JSON");
         return;
@@ -402,7 +347,11 @@ export function RulesPage() {
     }
 
     const overrideExcludeValue =
-      overrideExclude === "inherit" ? null : overrideExclude === "true" ? true : false;
+      matcherDraft.overrideExclude === "inherit"
+        ? null
+        : matcherDraft.overrideExclude === "true"
+          ? true
+          : false;
 
     try {
       setMatcherSaving(true);
@@ -411,35 +360,24 @@ export function RulesPage() {
         priority: p,
         matchType: "regex" as const,
         pattern: computedRegex,
-        overrideCategoryId,
-        overrideType: overrideType ? overrideType : null,
+        overrideCategoryId: matcherDraft.overrideCategoryId,
+        overrideType: matcherDraft.overrideType ? matcherDraft.overrideType : null,
         overrideExclude: overrideExcludeValue,
-        enabled,
+        enabled: matcherDraft.enabled,
         conditionsJson: parsedConditions,
       };
 
       if (matcherEditingId === null) {
-        const created = await createMatcher(payload);
-        setMerchantDetail((prev) =>
-          prev && prev.id === selectedMerchantId
-            ? { ...prev, matchers: [...prev.matchers, created].sort((a, b) => a.priority - b.priority || a.id - b.id) }
-            : prev
-        );
+        await createMatcher(payload);
         toast.success("Matcher created");
       } else {
-        const updated = await updateMatcher(matcherEditingId, payload);
-        setMerchantDetail((prev) =>
-          prev && prev.id === selectedMerchantId
-            ? {
-                ...prev,
-                matchers: prev.matchers.map((m) => (m.id === updated.id ? updated : m)).sort((a, b) => a.priority - b.priority || a.id - b.id),
-              }
-            : prev
-        );
+        await updateMatcher(matcherEditingId, payload);
         toast.success("Matcher updated");
       }
 
-      resetMatcherEditor();
+      closeMatcherModal();
+      await selectMerchant(selectedMerchantId);
+      await refreshList({ keepSelection: true });
     } catch (e: any) {
       toast.error(e.message || "Failed to save matcher");
     } finally {
@@ -451,11 +389,9 @@ export function RulesPage() {
     if (!confirm(`Delete matcher #${m.id}?`)) return;
     try {
       await deleteMatcher(m.id);
-      setMerchantDetail((prev) =>
-        prev ? { ...prev, matchers: prev.matchers.filter((x) => x.id !== m.id) } : prev
-      );
       toast.success("Matcher deleted");
-      if (matcherEditingId === m.id) resetMatcherEditor();
+      if (selectedMerchantId) await selectMerchant(selectedMerchantId);
+      await refreshList({ keepSelection: true });
     } catch (e: any) {
       toast.error(e.message || "Failed to delete matcher");
     }
@@ -463,14 +399,14 @@ export function RulesPage() {
 
   async function onMoveMatcher(matcherId: number, dir: -1 | 1) {
     if (!merchantDetail) return;
-    const current = merchantDetail.matchers.slice().sort((a, b) => a.priority - b.priority || a.id - b.id);
+    const current = matchers;
     const idx = current.findIndex((m) => m.id === matcherId);
     if (idx === -1) return;
     const nextIdx = idx + dir;
     if (nextIdx < 0 || nextIdx >= current.length) return;
     const swapped = current.slice();
-    const t = swapped[idx];
-    swapped[idx] = swapped[nextIdx];
+    const t = swapped[idx]!;
+    swapped[idx] = swapped[nextIdx]!;
     swapped[nextIdx] = t;
 
     try {
@@ -511,335 +447,389 @@ export function RulesPage() {
     }
   }
 
-  const selectedMerchantName = useMemo(
-    () => merchants.find((m) => m.id === selectedMerchantId)?.name ?? "",
-    [merchants, selectedMerchantId]
-  );
+  const selectedName = useMemo(() => {
+    if (!selectedMerchantId) return "";
+    return merchants.find((m) => m.id === selectedMerchantId)?.name ?? "";
+  }, [merchants, selectedMerchantId]);
 
   return (
-    <div className="page">
-      <div className="container stack" style={{ width: "min(980px, 100%)" }}>
-        <header className="row space">
-          <div className="stack" style={{ gap: 6 }}>
-            <h1>Rules</h1>
-            <div className="muted">Define merchants, then add one or more matchers per merchant.</div>
-          </div>
-          <div className="row">
-            <Link to="/">Dashboard</Link>
-          </div>
-        </header>
+    <div className="shell">
+      <div className="row space">
+        <div className="stack" style={{ gap: 4 }}>
+          <h1>Rules</h1>
+          <div className="muted">Merchants on the left. Matchers (rules) on the right.</div>
+        </div>
+      </div>
 
-        {loading ? (
-          <div className="card">
-            <div className="muted">Loading…</div>
+      <div className="split">
+        <div className="panel">
+          <div className="panel-header stack" style={{ gap: 10 }}>
+            <div className="row space">
+              <strong>Merchants</strong>
+              <button className="primary" onClick={openCreateMerchant}>
+                + Add
+              </button>
+            </div>
+            <input
+              value={merchantFilter}
+              onChange={(e) => setMerchantFilter(e.target.value)}
+              placeholder="Search merchants…"
+            />
           </div>
-        ) : (
-          <div className="stack" style={{ gap: 12 }}>
-            <div className="card stack">
-              <div className="row space">
-                <div>
-                  <strong>Merchants</strong>
-                  <div className="muted" style={{ fontSize: 12 }}>
-                    Select a merchant to manage its matchers.
+          <div className="panel-body scroll stack" style={{ gap: 8 }}>
+            {loading ? (
+              <div className="muted">Loading…</div>
+            ) : filteredMerchants.length === 0 ? (
+              <div className="muted">No merchants.</div>
+            ) : (
+              filteredMerchants.map((m) => (
+                <button
+                  key={m.id}
+                  className={m.id === selectedMerchantId ? "primary" : ""}
+                  style={{ width: "100%", textAlign: "left" }}
+                  onClick={() => selectMerchant(m.id)}
+                >
+                  {m.name}{" "}
+                  <span className="muted" style={{ fontWeight: 700 }}>
+                    ({m.matchersCount})
+                  </span>
+                </button>
+              ))
+            )}
+          </div>
+        </div>
+
+        <div className="stack" style={{ gap: 12 }}>
+          {!merchantDetail ? (
+            <div className="card">
+              <div className="muted">Select a merchant to view details.</div>
+            </div>
+          ) : (
+            <>
+              <div className="card stack">
+                <div className="row space">
+                  <div className="stack" style={{ gap: 6 }}>
+                    <div style={{ fontWeight: 900, fontSize: 18 }}>{merchantDetail.name}</div>
+                    <div className="muted" style={{ fontSize: 12 }}>
+                      Default category:{" "}
+                      {merchantDetail.defaultCategoryId
+                        ? (() => {
+                            const cat = categoryById.get(merchantDetail.defaultCategoryId!);
+                            return cat ? categoryLabel(cat, categoryById) : merchantDetail.defaultCategoryId;
+                          })()
+                        : "(none)"}{" "}
+                      • Default type: {merchantDetail.defaultType ?? "(none)"} • Exclude default:{" "}
+                      {merchantDetail.excludeDefault ? "yes" : "no"}
+                    </div>
+                    {merchantDetail.notes ? (
+                      <div className="muted" style={{ fontSize: 12 }}>
+                        Notes: {merchantDetail.notes}
+                      </div>
+                    ) : null}
+                  </div>
+
+                  <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+                    <button onClick={openEditMerchant}>Edit</button>
+                    <button onClick={() => onDeleteMerchant(merchantDetail.id)}>Delete</button>
                   </div>
                 </div>
-                <button onClick={() => startEditMerchant({ id: "", name: "", defaultCategoryId: null, defaultType: null, excludeDefault: false, notes: null, createdAt: "", updatedAt: "", userId: "", matchersCount: 0 })}>
-                  New merchant
-                </button>
               </div>
 
-              {merchants.length === 0 ? (
-                <div className="muted">No merchants yet.</div>
-              ) : (
-                <div className="stack" style={{ gap: 8 }}>
-                  {merchants.map((m) => (
-                    <div key={m.id} className="row space" style={{ gap: 10 }}>
-                      <button
-                        className={m.id === selectedMerchantId ? "primary" : ""}
-                        style={{ flex: 1, textAlign: "left" }}
-                        onClick={() => loadMerchant(m.id)}
-                      >
-                        {m.name} <span className="muted">({m.matchersCount})</span>
-                      </button>
-                      <button onClick={() => startEditMerchant(m)}>Edit</button>
-                      <button onClick={() => onDeleteMerchant(m.id)}>Delete</button>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            <div className="card stack">
-              <div className="row space">
-                <div>
-                  <strong>{merchantEditingId ? "Edit merchant" : "Create merchant"}</strong>
-                  {merchantEditingId && (
+              <div className="card stack">
+                <div className="row space">
+                  <div className="stack" style={{ gap: 4 }}>
+                    <strong>Matchers</strong>
                     <div className="muted" style={{ fontSize: 12 }}>
-                      Editing: {merchants.find((m) => m.id === merchantEditingId)?.name ?? merchantEditingId}
+                      Merchant: <strong>{selectedName}</strong>
                     </div>
-                  )}
-                </div>
-                <button onClick={resetMerchantEditor} disabled={merchantSaving}>
-                  Clear
-                </button>
-              </div>
-
-              <form className="stack" onSubmit={onSaveMerchant}>
-                <label>
-                  <span>Name</span>
-                  <input value={merchantName} onChange={(e) => setMerchantName(e.target.value)} placeholder="Walmart" />
-                </label>
-
-                <CategoryPicker
-                  label="Default category (optional)"
-                  categories={categories}
-                  valueId={merchantDefaultCategoryId}
-                  onChange={setMerchantDefaultCategoryId}
-                  inheritLabel="(No default category)"
-                />
-
-                <div className="row">
-                  <label style={{ flex: 1 }}>
-                    <span>Default type (optional)</span>
-                    <select value={merchantDefaultType} onChange={(e) => setMerchantDefaultType(e.target.value)}>
-                      <option value="">(No default type)</option>
-                      {TYPES.map((t) => (
-                        <option key={t} value={t}>
-                          {t}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label style={{ flex: 1 }}>
-                    <span>Exclude by default</span>
-                    <div className="row" style={{ justifyContent: "flex-start" }}>
-                      <input
-                        type="checkbox"
-                        checked={merchantExcludeDefault}
-                        onChange={(e) => setMerchantExcludeDefault(e.target.checked)}
-                      />
-                      <span className="muted">Exclude matched transactions from KPIs/budgets</span>
-                    </div>
-                  </label>
-                </div>
-
-                <label>
-                  <span>Notes</span>
-                  <input value={merchantNotes} onChange={(e) => setMerchantNotes(e.target.value)} placeholder="Optional" />
-                </label>
-
-                <button className="primary" type="submit" disabled={merchantSaving}>
-                  {merchantEditingId ? "Save merchant" : "Create merchant"}
-                </button>
-              </form>
-            </div>
-
-            <div className="card stack">
-              <div className="row space">
-                <div>
-                  <strong>Matchers</strong>
-                  <div className="muted" style={{ fontSize: 12 }}>
-                    {selectedMerchantId ? (
-                      <>
-                        Merchant: <strong>{selectedMerchantName}</strong>
-                      </>
-                    ) : (
-                      "Select a merchant to manage matchers."
-                    )}
                   </div>
+                  <button className="primary" onClick={openCreateMatcher}>
+                    + Add matcher
+                  </button>
                 </div>
-                <button onClick={resetMatcherEditor} disabled={matcherSaving}>
-                  New matcher
-                </button>
-              </div>
 
-              {!selectedMerchantId ? (
-                <div className="muted">Select a merchant above.</div>
-              ) : (
-                <>
-                  <form className="stack" onSubmit={onSaveMatcher}>
-                    <div className="row">
-                      <label style={{ flex: 1 }}>
-                        <span>Priority</span>
-                        <input value={priority} onChange={(e) => setPriority(e.target.value)} placeholder="10" />
-                      </label>
-                      <label style={{ flex: 1 }}>
-                        <span>Enabled</span>
-                        <div className="row" style={{ justifyContent: "flex-start" }}>
-                          <input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
-                          <span className="muted">Apply during imports/tests</span>
-                        </div>
-                      </label>
-                    </div>
-
-                    <div className="row">
-                      <label style={{ flex: 1 }}>
-                        <span>Match mode</span>
-                        <select value={matchMode} onChange={(e) => setMatchMode(e.target.value as MatchMode)}>
-                          <option value="auto">Auto</option>
-                          <option value="text">Text → regex</option>
-                          <option value="regex">Regex</option>
-                        </select>
-                      </label>
-                      <label style={{ flex: 1 }}>
-                        <span>Word boundaries</span>
-                        <div className="row" style={{ justifyContent: "flex-start" }}>
-                          <input
-                            type="checkbox"
-                            checked={wordBoundaries}
-                            onChange={(e) => setWordBoundaries(e.target.checked)}
-                          />
-                          <span className="muted">Only applies in Text mode</span>
-                        </div>
-                      </label>
-                    </div>
-
-                    <label>
-                      <span>Match input (text or regex)</span>
-                      <input
-                        value={matchInput}
-                        onChange={(e) => setMatchInput(e.target.value)}
-                        placeholder='e.g. wm supercenter OR wal[- ]?mart'
-                      />
-                    </label>
-
-                    <div className="muted" style={{ fontSize: 12 }}>
-                      Regex stored: <code>(?i){computedRegex || "(empty)"}</code>
-                    </div>
-
-                    <CategoryPicker
-                      label="Override category (optional)"
-                      categories={categories}
-                      valueId={overrideCategoryId}
-                      onChange={setOverrideCategoryId}
-                      inheritLabel="(Inherit merchant default)"
-                    />
-
-                    <div className="row">
-                      <label style={{ flex: 1 }}>
-                        <span>Override type</span>
-                        <select value={overrideType} onChange={(e) => setOverrideType(e.target.value)}>
-                          <option value="">(Inherit merchant default)</option>
-                          {TYPES.map((t) => (
-                            <option key={t} value={t}>
-                              {t}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                      <label style={{ flex: 1 }}>
-                        <span>Override exclude</span>
-                        <select value={overrideExclude} onChange={(e) => setOverrideExclude(e.target.value as any)}>
-                          <option value="inherit">(Inherit merchant default)</option>
-                          <option value="false">Include</option>
-                          <option value="true">Exclude</option>
-                        </select>
-                      </label>
-                    </div>
-
-                    <label>
-                      <span>conditionsJson (optional)</span>
-                      <textarea
-                        value={conditionsJson}
-                        onChange={(e) => setConditionsJson(e.target.value)}
-                        placeholder='{"amountRange":{"min":-500,"max":-1}}'
-                      />
-                    </label>
-
-                    <button className="primary" type="submit" disabled={matcherSaving}>
-                      {matcherEditingId === null ? "Create matcher" : "Save matcher"}
-                    </button>
-                  </form>
-
+                {matchers.length === 0 ? (
+                  <div className="muted">No matchers yet.</div>
+                ) : (
                   <div className="stack" style={{ gap: 10 }}>
-                    <div className="row space" style={{ marginTop: 8 }}>
-                      <strong>Matcher list</strong>
-                      <span className="muted" style={{ fontSize: 12 }}>
-                        {matchers.length} total
-                      </span>
-                    </div>
-
-                    {matchers.length === 0 ? (
-                      <div className="muted">No matchers yet.</div>
-                    ) : (
-                      matchers
-                        .slice()
-                        .sort((a, b) => a.priority - b.priority || a.id - b.id)
-                        .map((m, idx, arr) => (
-                          <div key={m.id} className="card stack" style={{ padding: 14, background: "transparent" }}>
-                            <div className="row space" style={{ alignItems: "flex-start" }}>
-                              <div className="stack" style={{ gap: 4 }}>
-                                <div style={{ fontWeight: 700 }}>{matcherSummary(m)}</div>
-                                <div className="muted" style={{ fontSize: 12 }}>
-                                  Category override:{" "}
-                                  {m.overrideCategoryId ? (() => {
-                                    const cat = categoryById.get(m.overrideCategoryId);
-                                    return cat ? categoryLabel(cat, categoryById) : m.overrideCategoryId;
-                                  })() : "(inherit)"}{" "}
-                                  • Type override: {m.overrideType ?? "(inherit)"} • Exclude override:{" "}
-                                  {m.overrideExclude === null ? "(inherit)" : m.overrideExclude ? "exclude" : "include"}
-                                </div>
-                              </div>
-
-                              <div className="row" style={{ flexWrap: "wrap", justifyContent: "flex-end" }}>
-                                <button onClick={() => onMoveMatcher(m.id, -1)} disabled={idx === 0}>
-                                  ↑
-                                </button>
-                                <button onClick={() => onMoveMatcher(m.id, 1)} disabled={idx === arr.length - 1}>
-                                  ↓
-                                </button>
-                                <button onClick={() => startEditMatcher(m)}>Edit</button>
-                                <button onClick={() => onDeleteMatcher(m)}>Delete</button>
+                    {matchers.map((m, idx) => {
+                      const cat =
+                        m.overrideCategoryId ? categoryById.get(m.overrideCategoryId) ?? null : null;
+                      return (
+                        <div key={m.id} className="card soft stack" style={{ gap: 10 }}>
+                          <div className="row space" style={{ alignItems: "flex-start", gap: 12 }}>
+                            <div className="stack" style={{ gap: 4 }}>
+                              <div style={{ fontWeight: 900 }}>{matcherSummary(m)}</div>
+                              <div className="muted" style={{ fontSize: 12 }}>
+                                Category override:{" "}
+                                {cat ? categoryLabel(cat, categoryById) : m.overrideCategoryId ?? "(inherit)"} • Type
+                                override: {m.overrideType ?? "(inherit)"} • Exclude override:{" "}
+                                {m.overrideExclude === null ? "(inherit)" : m.overrideExclude ? "exclude" : "include"}
                               </div>
                             </div>
 
-                            <div className="row" style={{ flexWrap: "wrap" }}>
-                              <button
-                                onClick={() => onTestMatcher(m)}
-                                disabled={matcherTestRunningId === m.id}
-                              >
-                                Test example
+                            <div className="row" style={{ gap: 8, flexWrap: "wrap", justifyContent: "flex-end" }}>
+                              <button onClick={() => onMoveMatcher(m.id, -1)} disabled={idx === 0}>
+                                ↑
                               </button>
-                              <button
-                                onClick={() => onTestMatcherAgainstTransactions(m)}
-                                disabled={matcherTestRunningId === m.id}
-                              >
-                                Test transactions
+                              <button onClick={() => onMoveMatcher(m.id, 1)} disabled={idx === matchers.length - 1}>
+                                ↓
                               </button>
+                              <button onClick={() => openEditMatcher(m)}>Edit</button>
+                              <button onClick={() => onDeleteMatcher(m)}>Delete</button>
                             </div>
                           </div>
-                        ))
-                    )}
+
+                          <div className="row" style={{ flexWrap: "wrap" }}>
+                            <button onClick={() => onTestMatcher(m)} disabled={matcherTestRunningId === m.id}>
+                              Test example
+                            </button>
+                            <button
+                              onClick={() => onTestMatcherAgainstTransactions(m)}
+                              disabled={matcherTestRunningId === m.id}
+                            >
+                              Test transactions
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
+                )}
+              </div>
 
-                  <div className="stack" style={{ gap: 10, marginTop: 10 }}>
-                    <strong>Example transaction JSON</strong>
-                    <textarea value={exampleJson} onChange={(e) => setExampleJson(e.target.value)} />
+              <div className="card stack">
+                <strong>Example transaction JSON</strong>
+                <textarea value={exampleJson} onChange={(e) => setExampleJson(e.target.value)} />
 
-                    {matcherTestResult && (
-                      <div className="card stack" style={{ padding: 14, background: "transparent" }}>
-                        <strong>Example test result</strong>
-                        <pre style={{ margin: 0, whiteSpace: "pre-wrap" }}>
-                          {JSON.stringify(matcherTestResult, null, 2)}
-                        </pre>
-                      </div>
-                    )}
-
-                    {matcherTxnTestResult && (
-                      <div className="card stack" style={{ padding: 14, background: "transparent" }}>
-                        <strong>Transaction scan result</strong>
-                        <pre style={{ margin: 0, whiteSpace: "pre-wrap" }}>
-                          {JSON.stringify(matcherTxnTestResult, null, 2)}
-                        </pre>
-                      </div>
-                    )}
+                {matcherTestResult ? (
+                  <div className="card soft stack" style={{ padding: 14 }}>
+                    <strong>Example test result</strong>
+                    <pre style={{ margin: 0, whiteSpace: "pre-wrap" }}>{JSON.stringify(matcherTestResult, null, 2)}</pre>
                   </div>
-                </>
-              )}
-            </div>
-          </div>
-        )}
+                ) : null}
+
+                {matcherTxnTestResult ? (
+                  <div className="card soft stack" style={{ padding: 14 }}>
+                    <strong>Transaction scan result</strong>
+                    <pre style={{ margin: 0, whiteSpace: "pre-wrap" }}>
+                      {JSON.stringify(matcherTxnTestResult, null, 2)}
+                    </pre>
+                  </div>
+                ) : null}
+              </div>
+            </>
+          )}
+        </div>
       </div>
+
+      {/* Merchant modal */}
+      <Modal
+        title={merchantEditingId ? "Edit merchant" : "Create merchant"}
+        open={merchantModalOpen}
+        onClose={closeMerchantModal}
+      >
+        <form className="stack" onSubmit={onSaveMerchant}>
+          <label>
+            <span>Name</span>
+            <input value={merchantDraft.name} onChange={(e) => setMerchantDraft((d) => ({ ...d, name: e.target.value }))} />
+          </label>
+
+          <label>
+            <span>Default category (optional)</span>
+            <select
+              value={merchantDraft.defaultCategoryId ?? ""}
+              onChange={(e) => setMerchantDraft((d) => ({ ...d, defaultCategoryId: e.target.value || null }))}
+            >
+              <option value="">(none)</option>
+              {categories
+                .slice()
+                .sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name))
+                .map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {categoryLabel(c, categoryById)}
+                  </option>
+                ))}
+            </select>
+          </label>
+
+          <div className="row" style={{ gap: 12, flexWrap: "wrap" }}>
+            <label style={{ flex: 1, minWidth: 240 }}>
+              <span>Default type (optional)</span>
+              <select
+                value={merchantDraft.defaultType}
+                onChange={(e) => setMerchantDraft((d) => ({ ...d, defaultType: e.target.value }))}
+              >
+                <option value="">(none)</option>
+                {TYPES.map((t) => (
+                  <option key={t} value={t}>
+                    {t}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label style={{ flex: 1, minWidth: 240 }}>
+              <span>Exclude by default</span>
+              <div className="row" style={{ justifyContent: "flex-start" }}>
+                <input
+                  type="checkbox"
+                  checked={merchantDraft.excludeDefault}
+                  onChange={(e) => setMerchantDraft((d) => ({ ...d, excludeDefault: e.target.checked }))}
+                />
+                <span className="muted">Exclude from KPIs/budgets</span>
+              </div>
+            </label>
+          </div>
+
+          <label>
+            <span>Notes (optional)</span>
+            <input value={merchantDraft.notes} onChange={(e) => setMerchantDraft((d) => ({ ...d, notes: e.target.value }))} />
+          </label>
+
+          <div className="row space" style={{ marginTop: 6 }}>
+            <button type="button" onClick={closeMerchantModal} disabled={merchantSaving}>
+              Cancel
+            </button>
+            <button className="primary" type="submit" disabled={merchantSaving}>
+              {merchantSaving ? "Saving…" : "Save"}
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Matcher modal */}
+      <Modal
+        title={matcherEditingId ? `Edit matcher #${matcherEditingId}` : "Create matcher"}
+        open={matcherModalOpen}
+        onClose={closeMatcherModal}
+      >
+        <form className="stack" onSubmit={onSaveMatcher}>
+          <div className="row" style={{ gap: 12, flexWrap: "wrap" }}>
+            <label style={{ width: 160 }}>
+              <span>Priority</span>
+              <input
+                value={matcherDraft.priority}
+                onChange={(e) => setMatcherDraft((d) => ({ ...d, priority: e.target.value }))}
+              />
+            </label>
+            <label style={{ flex: 1, minWidth: 260 }}>
+              <span>Enabled</span>
+              <div className="row" style={{ justifyContent: "flex-start" }}>
+                <input
+                  type="checkbox"
+                  checked={matcherDraft.enabled}
+                  onChange={(e) => setMatcherDraft((d) => ({ ...d, enabled: e.target.checked }))}
+                />
+                <span className="muted">Apply during imports/tests</span>
+              </div>
+            </label>
+          </div>
+
+          <div className="row" style={{ gap: 12, flexWrap: "wrap" }}>
+            <label style={{ flex: 1, minWidth: 260 }}>
+              <span>Match mode</span>
+              <select
+                value={matcherDraft.matchMode}
+                onChange={(e) => setMatcherDraft((d) => ({ ...d, matchMode: e.target.value as MatchMode }))}
+              >
+                <option value="auto">Auto</option>
+                <option value="text">Text → regex</option>
+                <option value="regex">Regex</option>
+              </select>
+            </label>
+            <label style={{ flex: 1, minWidth: 260 }}>
+              <span>Word boundaries</span>
+              <div className="row" style={{ justifyContent: "flex-start" }}>
+                <input
+                  type="checkbox"
+                  checked={matcherDraft.wordBoundaries}
+                  onChange={(e) => setMatcherDraft((d) => ({ ...d, wordBoundaries: e.target.checked }))}
+                />
+                <span className="muted">Only applies in Text mode</span>
+              </div>
+            </label>
+          </div>
+
+          <label>
+            <span>Match input (text or regex)</span>
+            <input
+              value={matcherDraft.matchInput}
+              onChange={(e) => setMatcherDraft((d) => ({ ...d, matchInput: e.target.value }))}
+              placeholder='e.g. wm supercenter OR wal[- ]?mart'
+            />
+          </label>
+
+          <div className="muted" style={{ fontSize: 12 }}>
+            Regex stored: <code>(?i){computedRegex || "(empty)"}</code>
+          </div>
+
+          <label>
+            <span>Override category</span>
+            <select
+              value={matcherDraft.overrideCategoryId ?? ""}
+              onChange={(e) => setMatcherDraft((d) => ({ ...d, overrideCategoryId: e.target.value || null }))}
+            >
+              <option value="">(Inherit merchant default)</option>
+              {categories
+                .slice()
+                .sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name))
+                .map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {categoryLabel(c, categoryById)}
+                  </option>
+                ))}
+            </select>
+          </label>
+
+          <div className="row" style={{ gap: 12, flexWrap: "wrap" }}>
+            <label style={{ flex: 1, minWidth: 240 }}>
+              <span>Override type</span>
+              <select
+                value={matcherDraft.overrideType}
+                onChange={(e) => setMatcherDraft((d) => ({ ...d, overrideType: e.target.value }))}
+              >
+                <option value="">(Inherit merchant default)</option>
+                {TYPES.map((t) => (
+                  <option key={t} value={t}>
+                    {t}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label style={{ flex: 1, minWidth: 240 }}>
+              <span>Override exclude</span>
+              <select
+                value={matcherDraft.overrideExclude}
+                onChange={(e) => setMatcherDraft((d) => ({ ...d, overrideExclude: e.target.value as any }))}
+              >
+                <option value="inherit">(Inherit merchant default)</option>
+                <option value="false">Include</option>
+                <option value="true">Exclude</option>
+              </select>
+            </label>
+          </div>
+
+          <label>
+            <span>conditionsJson (optional)</span>
+            <textarea
+              value={matcherDraft.conditionsJson}
+              onChange={(e) => setMatcherDraft((d) => ({ ...d, conditionsJson: e.target.value }))}
+              placeholder='{"amountRange":{"min":-500,"max":-1}}'
+            />
+          </label>
+
+          <div className="row space" style={{ marginTop: 6 }}>
+            <button type="button" onClick={closeMatcherModal} disabled={matcherSaving}>
+              Cancel
+            </button>
+            <button className="primary" type="submit" disabled={matcherSaving}>
+              {matcherSaving ? "Saving…" : "Save"}
+            </button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 }
+

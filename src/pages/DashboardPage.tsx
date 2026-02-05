@@ -2,10 +2,9 @@
 import { useState } from "react";
 import { useAuth } from "../context/AuthContext";
 import { apiFetch } from "../lib/api";
-import { Link } from "react-router-dom";
 
 export function DashboardPage() {
-  const { user, refreshMe, logout } = useAuth();
+  const { user, refreshMe } = useAuth();
   const [message, setMessage] = useState("");
 
   async function pingServer() {
@@ -31,25 +30,16 @@ export function DashboardPage() {
   if (!user) return null;
 
   return (
-    <div className="page">
-      <div className="container stack">
-        <header className="row space">
-          <div className="stack" style={{ gap: 6 }}>
+    <div className="shell">
+      <div className="card stack">
+        <div className="row space">
+          <div className="stack" style={{ gap: 4 }}>
             <h1>Dashboard</h1>
             <div className="muted">Backend: {import.meta.env.VITE_API_BASE_URL}</div>
           </div>
+        </div>
 
-          <div className="row">
-            <Link to="/accounts">Accounts</Link>
-            <Link to="/categories">Categories</Link>
-            <Link to="/rules">Rules</Link>
-            <Link to="/import">Import</Link>
-            <Link to="/transactions">Transactions</Link>
-            <button onClick={logout}>Logout</button>
-          </div>
-        </header>
-
-        <div className="card stack">
+        <div className="stack" style={{ gap: 10 }}>
           <div>
             <strong>Signed in as</strong>
           </div>

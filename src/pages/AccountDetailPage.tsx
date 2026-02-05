@@ -90,19 +90,16 @@ export function AccountDetailPage() {
 
   if (!accountKey) {
     return (
-      <div className="page">
-        <div className="container stack">
-          <div className="card">
-            <div className="muted">Missing accountKey</div>
-          </div>
+      <div className="shell">
+        <div className="card">
+          <div className="muted">Missing accountKey</div>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="page">
-      <div className="container stack" style={{ width: "min(1100px, 100%)" }}>
+    <div className="shell">
         <header className="row space">
           <div className="stack" style={{ gap: 6 }}>
             <h1>{account?.name ?? "Account"}</h1>
@@ -231,8 +228,6 @@ export function AccountDetailPage() {
             </div>
           )}
         </div>
-      </div>
     </div>
   );
 }
-

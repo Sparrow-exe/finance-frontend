@@ -1,6 +1,5 @@
 import { useState } from "react";
 import toast from "react-hot-toast";
-import { Link } from "react-router-dom";
 import { importRegions } from "../lib/imports";
 import { listTransactions, type LedgerTransaction } from "../lib/transactions";
 
@@ -56,17 +55,11 @@ export function ImportPage() {
   }
 
   return (
-    <div className="page">
-      <div className="container stack" style={{ width: "min(980px, 100%)" }}>
-        <header className="row space">
-          <div className="stack" style={{ gap: 6 }}>
-            <h1>Import</h1>
-            <div className="muted">Upload a Regions CSV export and normalize into transactions.</div>
-          </div>
-          <div className="row">
-            <Link to="/">Dashboard</Link>
-          </div>
-        </header>
+    <div className="shell">
+      <div className="stack" style={{ gap: 6 }}>
+        <h1>Import</h1>
+        <div className="muted">Upload a Regions CSV export and normalize into transactions.</div>
+      </div>
 
         <div className="card stack">
           <form className="stack" onSubmit={onImport}>
@@ -154,8 +147,6 @@ export function ImportPage() {
             </div>
           </div>
         )}
-      </div>
     </div>
   );
 }
-
