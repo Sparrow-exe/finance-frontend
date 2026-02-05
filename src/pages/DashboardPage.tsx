@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { useAuth } from "../context/AuthContext";
 import { apiFetch } from "../lib/api";
+import { Link } from "react-router-dom";
 
 export function DashboardPage() {
   const { user, refreshMe, logout } = useAuth();
@@ -39,6 +40,11 @@ export function DashboardPage() {
           </div>
 
           <div className="row">
+            <Link to="/accounts">Accounts</Link>
+            <Link to="/categories">Categories</Link>
+            <Link to="/rules">Rules</Link>
+            <Link to="/import">Import</Link>
+            <Link to="/transactions">Transactions</Link>
             <button onClick={logout}>Logout</button>
           </div>
         </header>

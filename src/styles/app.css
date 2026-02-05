@@ -176,6 +176,41 @@ input {
   transition: box-shadow 120ms ease, border-color 120ms ease, background 120ms ease;
 }
 
+select {
+  width: 100%;
+  border: 1px solid var(--border);
+  background: rgba(0, 0, 0, 0.12);
+  color: var(--text);
+  border-radius: 12px;
+  padding: 10px 12px;
+  font-size: 14px;
+  outline: none;
+  transition: box-shadow 120ms ease, border-color 120ms ease, background 120ms ease;
+}
+
+input[type="checkbox"] {
+  width: auto;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: transparent;
+  box-shadow: none;
+}
+
+textarea {
+  width: 100%;
+  border: 1px solid var(--border);
+  background: rgba(0, 0, 0, 0.12);
+  color: var(--text);
+  border-radius: 12px;
+  padding: 10px 12px;
+  font-size: 14px;
+  outline: none;
+  transition: box-shadow 120ms ease, border-color 120ms ease, background 120ms ease;
+  min-height: 120px;
+  resize: vertical;
+}
+
 input::placeholder {
   color: color-mix(in srgb, var(--muted), transparent 30%);
 }
@@ -184,9 +219,27 @@ input::placeholder {
   input {
     background: rgba(255, 255, 255, 0.7);
   }
+
+  select {
+    background: rgba(255, 255, 255, 0.7);
+  }
+
+  textarea {
+    background: rgba(255, 255, 255, 0.7);
+  }
 }
 
 input:focus {
+  border-color: rgba(124, 156, 255, 0.5);
+  box-shadow: var(--ring);
+}
+
+select:focus {
+  border-color: rgba(124, 156, 255, 0.5);
+  box-shadow: var(--ring);
+}
+
+textarea:focus {
   border-color: rgba(124, 156, 255, 0.5);
   box-shadow: var(--ring);
 }
